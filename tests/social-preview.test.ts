@@ -15,7 +15,11 @@ import {
   loadAllDirectoryPosts,
 } from '../scripts/posts-build';
 import { detectImageMetadata } from '../scripts/social-image-fetch';
-import { renderPostCardHtml } from '../src/post-renderer';
+import {
+  renderGroupCardHtml,
+  renderPostCardHtml,
+  resolveGroupLink,
+} from '../src/post-renderer';
 import {
   isConfiguredPreviewLink,
   SOCIAL_PREVIEW_PLACEHOLDER,
@@ -170,7 +174,7 @@ test('Directory posts maintain 100% category consistency, SSR body pre-rendering
   const postTemplate = fs.readFileSync(path.join(rootDir, 'post.html'), 'utf-8');
   const nigerianJson = fs.readFileSync(path.join(rootDir, 'public/posts/nigerian-girls.json'), 'utf-8');
   const kenyanJson = fs.readFileSync(path.join(rootDir, 'public/posts/kenyan-girls.json'), 'utf-8');
-  const moroccoJson = fs.readFileSync(path.join(rootDir, 'public/posts/morocco-girls.json'), 'utf-8');
+  const tunisiaJson = fs.readFileSync(path.join(rootDir, 'public/posts/tunisia-girls.json'), 'utf-8');
 
   const assets = {
     async fetch(input: Request | URL | string) {
@@ -184,8 +188,8 @@ test('Directory posts maintain 100% category consistency, SSR body pre-rendering
       if (reqUrl.pathname === '/posts/kenyan-girls.json') {
         return new Response(kenyanJson, { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (reqUrl.pathname === '/posts/morocco-girls.json') {
-        return new Response(moroccoJson, { status: 200, headers: { 'content-type': 'application/json' } });
+      if (reqUrl.pathname === '/posts/tunisia-girls.json') {
+        return new Response(tunisiaJson, { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response('Not found', { status: 404 });
     },
@@ -224,14 +228,14 @@ test('Directory posts maintain 100% category consistency, SSR body pre-rendering
   );
 
   // Post with unfilled placeholder falls back cleanly to post.image
-  const maRes = await onRequest({
-    request: new Request('https://blog.novaqueens.name.ng/post?id=morocco-girls'),
+  const tnRes = await onRequest({
+    request: new Request('https://blog.novaqueens.name.ng/post?id=tunisia-girls'),
     next: async () => new Response(postTemplate, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }),
     env: { ASSETS: assets },
   });
-  const maHtml = await maRes.text();
-  assert.equal(maHtml.includes(SOCIAL_PREVIEW_PLACEHOLDER), false);
-  assert.match(maHtml, /<meta property="og:image" content="https:\/\/encrypted-tbn0\.gstatic\.com\/[^"]+" \/>/);
+  const tnHtml = await tnRes.text();
+  assert.equal(tnHtml.includes(SOCIAL_PREVIEW_PLACEHOLDER), false);
+  assert.match(tnHtml, /<meta property="og:image" content="https:\/\/encrypted-tbn0\.gstatic\.com\/[^"]+" \/>/);
 
   const sampleJpeg = new Uint8Array(
     fs.readFileSync(path.join(rootDir, 'public/blogs/how-to-make-a-girl-miss-you-preview.jpg')),
@@ -269,4 +273,72 @@ test('Cloudflare optimization files, XML sitemap, and XSS escaping work properly
   assert.equal(maliciousCard.includes('<script>'), false);
   assert.equal(maliciousCard.includes('javascript:'), false);
   assert.match(maliciousCard, /&lt;img src=x onerror=alert\(1\)&gt;/);
+});
+
+test('Algeria Dating Hub uses custom WhatsApp group link while unfilled groups use JOIN_REDIRECT_LINK', async () => {
+  const algeriaRaw = fs.readFileSync(path.join(rootDir, 'public/posts/algeria-girls.json'), 'utf-8');
+  const algeriaPost = JSON.parse(algeriaRaw) as {
+    id: string;
+    groups: Array<{ name: string; description: string; members: string; link?: string }>;
+  };
+
+  const datingHub = algeriaPost.groups[0];
+  assert.equal(datingHub.name, 'Algiers Dating Hub');
+  assert.equal(
+    datingHub.link,
+    'https://chat.whatsapp.com/GojxbVga1WjJOIxDLD4EYG?s=cl&p=a&iam=2',
+  );
+
+  const cardHtml = renderGroupCardHtml(datingHub, CONFIG.JOIN_REDIRECT_LINK);
+  assert.match(
+    cardHtml,
+    /href="https:\/\/chat\.whatsapp\.com\/GojxbVga1WjJOIxDLD4EYG\?s=cl&amp;p=a&amp;iam=2"/,
+  );
+  assert.match(
+    cardHtml,
+    /data-link="https:\/\/chat\.whatsapp\.com\/GojxbVga1WjJOIxDLD4EYG\?s=cl&amp;p=a&amp;iam=2"/,
+  );
+
+  // Other groups in algeria-girls.json still use CONFIG.JOIN_REDIRECT_LINK
+  const secondGroupHtml = renderGroupCardHtml(algeriaPost.groups[1], CONFIG.JOIN_REDIRECT_LINK);
+  assert.match(secondGroupHtml, /href="https:\/\/vip-redirect\.vercel\.app"/);
+
+  // Dummy placeholder or blank links fall back to CONFIG.JOIN_REDIRECT_LINK
+  assert.equal(
+    resolveGroupLink('https://chat.whatsapp.com/kenyan-girls-1', CONFIG.JOIN_REDIRECT_LINK),
+    CONFIG.JOIN_REDIRECT_LINK,
+  );
+  assert.equal(resolveGroupLink('', CONFIG.JOIN_REDIRECT_LINK), CONFIG.JOIN_REDIRECT_LINK);
+
+  // Verify SSR middleware on /post?id=algeria-girls renders the custom link
+  const postTemplate = fs.readFileSync(path.join(rootDir, 'post.html'), 'utf-8');
+  const dzRes = await onRequest({
+    request: new Request('https://blog.novaqueens.name.ng/post?id=algeria-girls'),
+    next: async () =>
+      new Response(postTemplate, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
+    env: {
+      ASSETS: {
+        async fetch(input: Request | URL | string) {
+          const reqUrl = new URL(
+            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+          );
+          if (reqUrl.pathname === '/posts/algeria-girls.json') {
+            return new Response(algeriaRaw, {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            });
+          }
+          return new Response('Not found', { status: 404 });
+        },
+      },
+    },
+  });
+  const dzHtml = await dzRes.text();
+  assert.match(
+    dzHtml,
+    /href="https:\/\/chat\.whatsapp\.com\/GojxbVga1WjJOIxDLD4EYG\?s=cl&amp;p=a&amp;iam=2"/,
+  );
 });
