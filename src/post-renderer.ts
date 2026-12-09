@@ -29,6 +29,8 @@ export interface DirectoryPostDetail extends DirectoryPostPreview {
   groups: DirectoryGroup[];
 }
 
+const PLACEHOLDER_GROUP_LINK_PATTERN = /^https?:\/\/chat\.whatsapp\.com\/[a-z0-9-]+-\d+$/i;
+
 export function sanitizeUrl(rawUrl: string | undefined, fallback = '/'): string {
   if (!rawUrl) return fallback;
   const trimmed = rawUrl.trim();
@@ -40,6 +42,21 @@ export function sanitizeUrl(rawUrl: string | undefined, fallback = '/'): string 
     return trimmed;
   }
   return fallback;
+}
+
+export function resolveGroupLink(rawLink: string | undefined, fallbackLink: string): string {
+  const safeFallback = sanitizeUrl(fallbackLink, 'https://vip-redirect.vercel.app');
+  if (!rawLink) return safeFallback;
+  const trimmed = rawLink.trim();
+  if (
+    !trimmed ||
+    trimmed === 'PASTE_GROUP_LINK_HERE' ||
+    trimmed === 'PASTE_LINK_HERE' ||
+    PLACEHOLDER_GROUP_LINK_PATTERN.test(trimmed)
+  ) {
+    return safeFallback;
+  }
+  return sanitizeUrl(trimmed, safeFallback);
 }
 
 export function renderPostCardHtml(
@@ -153,7 +170,7 @@ export function renderGroupCardHtml(group: DirectoryGroup, joinRedirectLink: str
   const safeName = escapeHtml(group.name);
   const safeDesc = escapeHtml(group.description);
   const safeMembers = group.members ? escapeHtml(group.members) : '';
-  const safeHref = escapeHtml(sanitizeUrl(joinRedirectLink, 'https://vip-redirect.vercel.app'));
+  const safeHref = escapeHtml(resolveGroupLink(group.link, joinRedirectLink));
 
   return `
     <div class="bg-white/5 dark:bg-slate-800/60 border border-white/10 dark:border-slate-700/60 p-5 sm:p-8 rounded-[1.75rem] sm:rounded-[2rem] flex flex-col md:flex-row items-start sm:items-center justify-between gap-5 sm:gap-8 hover:bg-white/10 dark:hover:bg-slate-800 transition-colors duration-200 group">
