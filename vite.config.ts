@@ -1,12 +1,15 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
+import {buildDirectoryPostSocialPreviews} from './scripts/social-image-fetch';
+import {CONFIG} from './src/config';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   // Keep canonical and social links on the public production site, even for previews.
-  const productionOrigin = (env.LINKHUB_PUBLIC_ORIGIN || 'https://linkhubi.pages.dev').replace(/\/+$/, '');
+  const productionOrigin = (env.LINKHUB_PUBLIC_ORIGIN || CONFIG.SITE_ORIGIN || 'https://blog.novaqueens.name.ng').replace(/\/+$/, '');
   return {
     plugins: [
       react(),
@@ -18,6 +21,11 @@ export default defineConfig(({mode}) => {
           handler(html) {
             return html.replaceAll('%LINKHUB_ORIGIN%', productionOrigin);
           },
+        },
+        async closeBundle() {
+          const distDir = path.resolve(__dirname, 'dist');
+          if (!fs.existsSync(distDir)) return;
+          await buildDirectoryPostSocialPreviews(__dirname, distDir, productionOrigin);
         },
       },
     ],

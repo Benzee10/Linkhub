@@ -3,6 +3,12 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
+import { fetchVerifiedImageBytes } from "./scripts/social-image-fetch";
+import {
+  getRemoteSocialPreviewSource,
+  resolveBlogPostPreviewImage,
+  resolveDirectoryPostPreviewImage,
+} from "./src/social-preview";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -208,7 +214,12 @@ async function startServer() {
         const postDataPath = path.resolve(process.cwd(), "public", "posts", `${postId}.json`);
         if (fs.existsSync(postDataPath)) {
           const post = JSON.parse(fs.readFileSync(postDataPath, "utf-8"));
-          const postImageUrl = getAbsoluteUrl(req, post.image);
+          const previewImage = resolveDirectoryPostPreviewImage({
+            id: post.id || postId,
+            image: post.image,
+            socialPreviewImage: post.socialPreviewImage,
+          });
+          const postImageUrl = getAbsoluteUrl(req, previewImage);
           const currentUrl = getPageUrl(req);
 
           template = injectSocialMetaTags(template, {
@@ -217,6 +228,8 @@ async function startServer() {
             imageUrl: postImageUrl,
             pageUrl: currentUrl,
             type: "article",
+            imageWidth: post.socialPreviewImageWidth,
+            imageHeight: post.socialPreviewImageHeight,
           });
         }
       } catch (error) {
@@ -263,9 +276,14 @@ async function startServer() {
 
       try {
         const blogPath = path.resolve(process.cwd(), "public", "blogs", `${postId}.json`);
-        if (fs.existsSync(blogPath)) {
-          const blog = JSON.parse(fs.readFileSync(blogPath, "utf-8"));
-          const previewImage = blog.socialPreviewImage || blog.coverImage;
+        const fallbackBlogPath = path.resolve(process.cwd(), "blogs", `${postId}.json`);
+        const targetBlogPath = fs.existsSync(blogPath) ? blogPath : fallbackBlogPath;
+        if (fs.existsSync(targetBlogPath)) {
+          const blog = JSON.parse(fs.readFileSync(targetBlogPath, "utf-8"));
+          const previewImage = resolveBlogPostPreviewImage({
+            coverImage: blog.coverImage,
+            socialPreviewImage: blog.socialPreviewImage,
+          });
           const blogImageUrl = getAbsoluteUrl(req, previewImage);
           const currentUrl = getPageUrl(req);
 
@@ -275,6 +293,8 @@ async function startServer() {
             imageUrl: blogImageUrl,
             pageUrl: currentUrl,
             type: "article",
+            imageWidth: blog.socialPreviewImageWidth,
+            imageHeight: blog.socialPreviewImageHeight,
           });
         }
       } catch (err) {
@@ -291,16 +311,54 @@ async function startServer() {
     }
   };
 
-  // Direct endpoint for post image preview
-  app.get(["/preview/how-to-make-a-girl-miss-you.jpg", "/preview-image/how-to-make-a-girl-miss-you.jpg"], (req, res) => {
-    const localImgPath = path.resolve(process.cwd(), "public", "blogs", "how-to-make-a-girl-miss-you-preview.jpg");
-    if (fs.existsSync(localImgPath)) {
-      res.setHeader("Content-Type", "image/jpeg");
-      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      return res.sendFile(localImgPath);
+  // Direct endpoint for post image preview (serves social-only preview images for any post slug)
+  app.get(["/preview/:slug.jpg", "/preview-image/:slug.jpg"], async (req, res) => {
+    const rawSlug = req.params.slug;
+    const slug = Array.isArray(rawSlug) ? rawSlug[0] : rawSlug;
+    if (!slug || !/^[a-z0-9-]+$/i.test(slug)) {
+      return res.status(404).end();
     }
-    res.redirect(302, "https://i.postimg.cc/C5krM81Q/20261105-154753.jpg");
+
+    const candidateLocalPaths = [
+      path.resolve(process.cwd(), "dist", "preview", `${slug}.jpg`),
+      path.resolve(process.cwd(), "public", "preview", `${slug}.jpg`),
+      path.resolve(process.cwd(), "public", "blogs", `${slug}-preview.jpg`),
+    ];
+
+    for (const localPath of candidateLocalPaths) {
+      if (fs.existsSync(localPath)) {
+        res.setHeader("Content-Type", "image/jpeg");
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        return res.sendFile(localPath);
+      }
+    }
+
+    const postDataPath = path.resolve(process.cwd(), "public", "posts", `${slug}.json`);
+    if (fs.existsSync(postDataPath)) {
+      const post = JSON.parse(fs.readFileSync(postDataPath, "utf-8"));
+      const remoteSource = getRemoteSocialPreviewSource(post);
+      if (remoteSource) {
+        const fetched = await fetchVerifiedImageBytes(
+          remoteSource,
+          post.socialPreviewImageFallback,
+          4000,
+        );
+        if (fetched) {
+          res.setHeader("Content-Type", fetched.meta.mimeType);
+          res.setHeader("Cache-Control", "public, max-age=86400");
+          res.setHeader("Access-Control-Allow-Origin", "*");
+          return res.status(200).send(Buffer.from(fetched.bytes));
+        }
+        return res.redirect(302, post.socialPreviewImageFallback || remoteSource);
+      }
+    }
+
+    if (slug === "how-to-make-a-girl-miss-you") {
+      return res.redirect(302, "https://i.postimg.cc/C5krM81Q/20261105-154753.jpg");
+    }
+
+    return res.status(404).end();
   });
 
   // Register dynamic routes first before static middlewares
