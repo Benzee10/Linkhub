@@ -17,6 +17,7 @@ export interface DirectoryGroup {
 
 export interface DirectoryPostPreview {
   id: string;
+  platform?: 'whatsapp' | 'telegram';
   order?: number;
   title: string;
   description: string;

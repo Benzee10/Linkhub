@@ -1,0 +1,22 @@
+[
+  {
+    "id": "telegram-adult-entertainment",
+    "platform": "telegram",
+    "title": "Adult Entertainment Telegram Channels & Groups",
+    "description": "Join active 18+ Telegram channels and private groups for exclusive media, uncensored chat, and late-night fun.",
+    "image": "https://i.postimg.cc/KYPF11H3/3-54-1.webp",
+    "category": "Adult Groups",
+    "keywords": ["Telegram", "Adult", "18+", "VIP", "Channels", "Exclusive"],
+    "trending": true
+  },
+  {
+    "id": "telegram-dating-hub",
+    "platform": "telegram",
+    "title": "Telegram Dating & Singles Hub Links",
+    "description": "Connect with singles and private dating communities on Telegram for real-time chat and meetups.",
+    "image": "https://i.postimg.cc/gkzwmWrQ/5-34.webp",
+    "category": "Dating",
+    "keywords": ["Telegram", "Dating", "Singles", "Hookups", "Private Chat"],
+    "trending": true
+  }
+]

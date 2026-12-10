@@ -1,0 +1,51 @@
+{
+  "id": "telegram-dating-hub",
+  "platform": "telegram",
+  "title": "Telegram Dating & Singles Hub Links",
+  "description": "Connect with singles and private dating communities on Telegram for real-time chat and meetups.",
+  "image": "https://i.postimg.cc/gkzwmWrQ/5-34.webp",
+  "socialPreviewImage": "PASTE_PREVIEW_IMAGE_LINK_HERE",
+  "category": "Dating",
+  "keywords": [
+    "Telegram",
+    "Dating",
+    "Singles",
+    "Hookups",
+    "Private Chat"
+  ],
+  "trending": true,
+  "intro": "Looking for active Telegram dating groups and singles channels? Join these verified Telegram communities to meet new people, chat privately, and connect.",
+  "content": "Our Telegram dating directory features active groups and channels for singles looking for genuine connections, casual dating, and private conversations.\n\nAll groups are moderated for adults (18+). Respect community rules and enjoy connecting on Telegram.",
+  "groups": [
+    {
+      "name": "Global Singles Telegram Hub",
+      "description": "Active Telegram dating community connecting singles for chat and meetups.",
+      "members": "14K+",
+      "link": "https://t.me/+5Qe37BSNw941OWE0"
+    },
+    {
+      "name": "Private Hookup & Dating Lounge",
+      "description": "Discreet Telegram group for open-minded singles and private connections.",
+      "members": "11K+",
+      "link": "https://t.me/+5Qe37BSNw941OWE0"
+    },
+    {
+      "name": "Late Night Flirt & Chat",
+      "description": "Vibrant late-night Telegram chat room for singles ready to mingle.",
+      "members": "8.5K+",
+      "link": "https://t.me/+5Qe37BSNw941OWE0"
+    },
+    {
+      "name": "VIP Dating Match Channel",
+      "description": "Featured profiles, introductions, and private dating connections on Telegram.",
+      "members": "19K+",
+      "link": "https://t.me/+5Qe37BSNw941OWE0"
+    },
+    {
+      "name": "Secret Singles Circle",
+      "description": "Private invite-only Telegram circle for verified adult singles.",
+      "members": "7K+",
+      "link": "https://t.me/+5Qe37BSNw941OWE0"
+    }
+  ]
+}

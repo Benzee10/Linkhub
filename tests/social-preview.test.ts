@@ -194,3 +194,105 @@ test('post card renderer escapes HTML and blocks unsafe javascript URLs', () => 
   assert.equal(maliciousCard.includes('javascript:'), false);
   assert.match(maliciousCard, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
+
+test('public/telegram contains index.json and Telegram directory posts with editable group links', async () => {
+  const telegramDir = path.join(rootDir, 'public/telegram');
+  const files = fs.readdirSync(telegramDir).sort();
+  assert.deepEqual(files, [
+    'index.json',
+    'telegram-adult-entertainment.json',
+    'telegram-dating-hub.json',
+  ]);
+
+  const indexEntries = JSON.parse(
+    fs.readFileSync(path.join(telegramDir, 'index.json'), 'utf-8'),
+  ) as Array<{ id: string; platform?: string; title: string; image: string; category: string }>;
+
+  assert.equal(indexEntries.length, 2);
+  assert.deepEqual(
+    indexEntries.map(entry => entry.id),
+    ['telegram-adult-entertainment', 'telegram-dating-hub'],
+  );
+
+  for (const postId of ['telegram-adult-entertainment', 'telegram-dating-hub']) {
+    const postRaw = fs.readFileSync(path.join(telegramDir, `${postId}.json`), 'utf-8');
+    const post = JSON.parse(postRaw) as {
+      id: string;
+      platform?: string;
+      title: string;
+      description: string;
+      image: string;
+      socialPreviewImage?: string;
+      groups: Array<{ name: string; description: string; members: string; link?: string }>;
+    };
+
+    assert.equal(post.id, postId);
+    assert.equal(post.platform, 'telegram');
+    assert.equal(typeof post.socialPreviewImage, 'string');
+    assert.ok(post.groups.length >= 5);
+
+    for (const group of post.groups) {
+      assert.ok(group.link && group.link.startsWith('https://t.me/'));
+      assert.equal(resolveGroupLink(group.link, CONFIG.JOIN_REDIRECT_LINK), group.link);
+    }
+
+    // Verify edge middleware resolves Telegram post via /telegram/<slug>.json
+    const postTemplate = fs.readFileSync(path.join(rootDir, 'post.html'), 'utf-8');
+    const res = await onRequest({
+      request: new Request(`https://blog.novaqueens.name.ng/post?id=${postId}`),
+      next: async () =>
+        new Response(postTemplate, {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        }),
+      env: {
+        ASSETS: {
+          async fetch(input: Request | URL | string) {
+            const reqUrl = new URL(
+              typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+            );
+            if (reqUrl.pathname === `/telegram/${postId}.json`) {
+              return new Response(postRaw, {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+              });
+            }
+            return new Response('Not found', { status: 404 });
+          },
+        },
+      },
+    });
+
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes(post.title));
+  }
+});
+
+test('homepage has WhatsApp and Telegram sections and all pages include WhatsApp and Telegram buttons in the bottom navigation bar', () => {
+  const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf-8');
+  assert.match(indexHtml, /id="whatsapp-section"/);
+  assert.match(indexHtml, /id="telegram-section"/);
+  assert.match(indexHtml, /id="telegram-grid"/);
+
+  const htmlPages = [
+    'index.html',
+    'post.html',
+    'blog.html',
+    'blog-post.html',
+    'how-to-make-a-girl-miss-you.html',
+    'signs-a-woman-has-just-slept-with-another-man.html',
+  ];
+
+  for (const page of htmlPages) {
+    const html = fs.readFileSync(path.join(rootDir, page), 'utf-8');
+    const bottomNavMatch = html.match(/<nav aria-label="Mobile Navigation"[\s\S]*?<\/nav>/);
+    assert.ok(bottomNavMatch, `Missing Mobile Navigation bar in ${page}`);
+    const bottomNavHtml = bottomNavMatch[0];
+    assert.match(bottomNavHtml, /#whatsapp-section/, `Missing WhatsApp button in ${page} bottom nav`);
+    assert.match(bottomNavHtml, /#telegram-section/, `Missing Telegram button in ${page} bottom nav`);
+    assert.match(bottomNavHtml, />WhatsApp</, `Missing WhatsApp label in ${page} bottom nav`);
+    assert.match(bottomNavHtml, />Telegram</, `Missing Telegram label in ${page} bottom nav`);
+  }
+});
+
