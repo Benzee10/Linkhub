@@ -12,37 +12,42 @@ import {
 const rootDir = process.cwd();
 const postsDir = path.join(rootDir, 'public/posts');
 
-test('public/posts contains only index.json and algeria-girls.json', () => {
+test('public/posts contains index.json, adult-entertainment.json, and algeria-girls.json', () => {
   const files = fs.readdirSync(postsDir).sort();
-  assert.deepEqual(files, ['algeria-girls.json', 'index.json']);
+  assert.deepEqual(files, ['adult-entertainment.json', 'algeria-girls.json', 'index.json']);
 
   const indexEntries = JSON.parse(
     fs.readFileSync(path.join(postsDir, 'index.json'), 'utf-8'),
   ) as Array<{ id: string; title: string; image: string; category: string }>;
 
-  assert.equal(indexEntries.length, 1);
-  assert.equal(indexEntries[0].id, 'algeria-girls');
+  assert.equal(indexEntries.length, 2);
+  assert.deepEqual(
+    indexEntries.map(entry => entry.id),
+    ['adult-entertainment', 'algeria-girls'],
+  );
 });
 
-test('all Algeria WhatsApp groups resolve to their custom invite links with fallback support', () => {
-  const algeriaPost = JSON.parse(
-    fs.readFileSync(path.join(postsDir, 'algeria-girls.json'), 'utf-8'),
-  ) as {
-    id: string;
-    groups: Array<{ name: string; description: string; members: string; link?: string }>;
-  };
+test('all Algeria and Adult Entertainment WhatsApp groups resolve to their custom invite links with fallback support', () => {
+  for (const postId of ['algeria-girls', 'adult-entertainment']) {
+    const post = JSON.parse(
+      fs.readFileSync(path.join(postsDir, `${postId}.json`), 'utf-8'),
+    ) as {
+      id: string;
+      groups: Array<{ name: string; description: string; members: string; link?: string }>;
+    };
 
-  assert.equal(algeriaPost.id, 'algeria-girls');
-  assert.equal(algeriaPost.groups.length, 10);
+    assert.equal(post.id, postId);
+    assert.equal(post.groups.length, 10);
 
-  for (const group of algeriaPost.groups) {
-    assert.ok(group.link && group.link.startsWith('https://chat.whatsapp.com/'));
-    const resolved = resolveGroupLink(group.link, CONFIG.JOIN_REDIRECT_LINK);
-    assert.equal(resolved, group.link);
+    for (const group of post.groups) {
+      assert.ok(group.link && group.link.startsWith('https://chat.whatsapp.com/'));
+      const resolved = resolveGroupLink(group.link, CONFIG.JOIN_REDIRECT_LINK);
+      assert.equal(resolved, group.link);
 
-    const cardHtml = renderGroupCardHtml(group, CONFIG.JOIN_REDIRECT_LINK);
-    assert.match(cardHtml, /JOIN NOW/);
-    assert.match(cardHtml, /chat\.whatsapp\.com\//);
+      const cardHtml = renderGroupCardHtml(group, CONFIG.JOIN_REDIRECT_LINK);
+      assert.match(cardHtml, /JOIN NOW/);
+      assert.match(cardHtml, /chat\.whatsapp\.com\//);
+    }
   }
 
   assert.equal(resolveGroupLink('', CONFIG.JOIN_REDIRECT_LINK), CONFIG.JOIN_REDIRECT_LINK);
