@@ -1,4 +1,12 @@
-import { escapeHtml } from './blog-renderer';
+export function escapeHtml(value: string | undefined): string {
+  if (!value) return '';
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export interface DirectoryGroup {
   name: string;

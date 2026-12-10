@@ -4,50 +4,6 @@
   "rewrites": [
     {
       "source": "/post",
-      "has": [
-        {
-          "type": "query",
-          "key": "id",
-          "value": "(?<id>[a-zA-Z0-9-]+)"
-        }
-      ],
-      "destination": "/post-:id.html"
-    },
-    {
-      "source": "/post.html",
-      "has": [
-        {
-          "type": "query",
-          "key": "id",
-          "value": "(?<id>[a-zA-Z0-9-]+)"
-        }
-      ],
-      "destination": "/post-:id.html"
-    },
-    {
-      "source": "/blog-post",
-      "has": [
-        {
-          "type": "query",
-          "key": "id",
-          "value": "(?<id>[a-zA-Z0-9-]+)"
-        }
-      ],
-      "destination": "/:id.html"
-    },
-    {
-      "source": "/blog-post.html",
-      "has": [
-        {
-          "type": "query",
-          "key": "id",
-          "value": "(?<id>[a-zA-Z0-9-]+)"
-        }
-      ],
-      "destination": "/:id.html"
-    },
-    {
-      "source": "/post",
       "destination": "/post.html"
     },
     {
