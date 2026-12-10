@@ -5,6 +5,7 @@ import { initMobileMenu } from './navigation';
 import { inject } from '@vercel/analytics';
 import { CONFIG } from './config';
 import { getBlogPostById, BlogPost as BlogPostDetail, BlogPostSection as ContentSection } from './posts';
+import { resolveBlogPostPreviewImage } from './social-preview';
 
 inject();
 initTelegramPromo();
@@ -54,7 +55,7 @@ function updateMeta(post: BlogPostDetail) {
   const ogDesc = document.querySelector('meta[property="og:description"]');
   if (ogDesc) ogDesc.setAttribute('content', post.description || post.excerpt);
 
-  const rawImage = post.socialPreviewImage || post.coverImage;
+  const rawImage = resolveBlogPostPreviewImage(post);
   const absoluteImage = rawImage.startsWith('http')
     ? rawImage
     : `${window.location.origin}${rawImage.startsWith('/') ? rawImage : '/' + rawImage}`;

@@ -147,7 +147,7 @@ export function prerenderDirectoryPostBodyIntoHtml(
     `<img id="post-image" src="${safeHeroSrc}" alt="${escapeAttr(post.title)}" width="896" height="504" fetchpriority="high" decoding="async" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`,
   );
   result = result.replace(
-    /(<div id="post-intro"[^>]*>)[\s\S]*?(<\/div>)/i,
+    /(<(?:div|p) id="post-intro"[^>]*>)[\s\S]*?(<\/(?:div|p)>)/i,
     `$1${safeIntro}$2`,
   );
   result = result.replace(
@@ -158,10 +158,17 @@ export function prerenderDirectoryPostBodyIntoHtml(
     /(<span id="group-count"[^>]*>)[\s\S]*?(<\/span>)/i,
     `$1${escapeHtml(groupCountText)}$2`,
   );
-  result = result.replace(
-    /<!-- GROUPS_LIST_START -->[\s\S]*?<!-- GROUPS_LIST_END -->/,
-    groupsHtml,
-  );
+  if (/<!-- GROUPS_LIST_START -->[\s\S]*?<!-- GROUPS_LIST_END -->/.test(result)) {
+    result = result.replace(
+      /<!-- GROUPS_LIST_START -->[\s\S]*?<!-- GROUPS_LIST_END -->/,
+      groupsHtml,
+    );
+  } else {
+    result = result.replace(
+      /(<div id="groups-list"[^>]*>)[\s\S]*?(<\/div>\s*<\/div>\s*<\/section>)/i,
+      `$1\n${groupsHtml}\n        $2`,
+    );
+  }
 
   return result;
 }
@@ -366,6 +373,10 @@ async function handlePreviewImageRequest(
     if (proxied) {
       return proxied;
     }
+
+    if (isSafePublicHttpUrl(sourceUrl)) {
+      return Response.redirect(sourceUrl, 302);
+    }
   } catch {
     // Fall through to static response
   }
@@ -406,7 +417,7 @@ export async function onRequest(context: PagesMiddlewareContext): Promise<Respon
   const url = new URL(request.url);
   const { pathname } = url;
 
-  const previewMatch = pathname.match(/^\/preview\/([a-z0-9-]+)\.(?:jpg|jpeg|png|webp)$/i);
+  const previewMatch = pathname.match(/^\/(?:preview|preview-image)\/([a-z0-9-]+)\.(?:jpg|jpeg|png|webp)$/i);
   if (previewMatch) {
     return handlePreviewImageRequest(context, previewMatch[1], url.origin);
   }
