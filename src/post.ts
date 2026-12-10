@@ -1,6 +1,7 @@
 import './index.css';
 import { initTheme } from './theme';
 import { initTelegramPromo } from './telegram-promo';
+import { TELEGRAM_INVITE_URL } from './telegram-promo-logic';
 import { initMobileMenu } from './navigation';
 import { CONFIG } from './config';
 import { resolveGroupLink } from './post-renderer';
@@ -21,6 +22,7 @@ interface Group {
 
 interface PostDetail {
   id: string;
+  platform?: 'whatsapp' | 'telegram';
   title: string;
   description: string;
   image: string;
@@ -32,19 +34,26 @@ interface PostDetail {
 }
 
 async function fetchPostDetail(id: string) {
-  try {
-    const url = `${window.location.origin}/posts/${id}.json`;
-    console.log('Fetching post from:', url);
-    const response = await fetch(url);
-    if (!response.ok) {
-      console.error(`Post fetch failed: ${response.status} ${response.statusText}`);
-      throw new Error('Post not found');
+  const candidatePaths = id.startsWith('telegram-')
+    ? [`/telegram/${id}.json`, `/posts/${id}.json`]
+    : [`/posts/${id}.json`, `/telegram/${id}.json`];
+
+  for (const relativePath of candidatePaths) {
+    try {
+      const url = `${window.location.origin}${relativePath}`;
+      const response = await fetch(url);
+      if (response.ok) {
+        const data = (await response.json()) as PostDetail;
+        if (relativePath.startsWith('/telegram/') && !data.platform) {
+          data.platform = 'telegram';
+        }
+        return data;
+      }
+    } catch (error) {
+      console.error('Error fetching post detail from', relativePath, error);
     }
-    return await response.json() as PostDetail;
-  } catch (error) {
-    console.error('Error fetching post detail:', error);
-    return null;
   }
+  return null;
 }
 
 function updateMetaTags(post: PostDetail) {
@@ -95,18 +104,27 @@ function updateMetaTags(post: PostDetail) {
   if (twitterUrl) twitterUrl.setAttribute('content', window.location.href);
 }
 
-function createGroupCard(group: Group) {
+function createGroupCard(group: Group, isTelegram = false) {
   const card = document.createElement('div');
   card.className = 'bg-white/5 dark:bg-slate-800/50 backdrop-blur-xl border border-white/10 dark:border-slate-700/50 p-5 sm:p-8 rounded-[1.75rem] sm:rounded-[2rem] flex flex-col md:flex-row items-start sm:items-center justify-between gap-5 sm:gap-8 hover:bg-white/10 dark:hover:bg-slate-800 transition-all duration-300 group';
   
-  const effectiveLink = resolveGroupLink(group.link, CONFIG.JOIN_REDIRECT_LINK);
+  const fallbackLink = isTelegram ? TELEGRAM_INVITE_URL : CONFIG.JOIN_REDIRECT_LINK;
+  const effectiveLink = resolveGroupLink(group.link, fallbackLink);
+  const titleHoverClass = isTelegram ? 'group-hover:text-sky-400' : 'group-hover:text-emerald-400';
+  const memberBadgeClass = isTelegram
+    ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
+    : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+  const joinBtnClass = isTelegram
+    ? 'bg-sky-500 text-white shadow-sky-500/20'
+    : 'bg-emerald-500 text-slate-900 shadow-emerald-500/20';
+  const joinBtnText = isTelegram ? 'JOIN TELEGRAM' : 'JOIN NOW';
 
   card.innerHTML = `
     <div class="flex-1 text-left w-full">
       <div class="flex flex-wrap items-center gap-2 sm:gap-4 mb-2.5">
-        <h3 class="text-xl sm:text-2xl font-bold text-white font-display group-hover:text-emerald-400 transition-colors">${group.name}</h3>
+        <h3 class="text-xl sm:text-2xl font-bold text-white font-display ${titleHoverClass} transition-colors">${group.name}</h3>
         <div class="flex items-center gap-2">
-          ${group.members ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-bold uppercase tracking-widest border border-emerald-500/20">${group.members} Members</span>` : ''}
+          ${group.members ? `<span class="px-2.5 py-1 rounded-full ${memberBadgeClass} text-[10px] font-bold uppercase tracking-widest border">${group.members} Members</span>` : ''}
           <span class="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 text-[10px] font-bold uppercase tracking-widest border border-blue-500/20 flex items-center gap-1">
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
             Verified
@@ -123,9 +141,9 @@ function createGroupCard(group: Group) {
         href="${effectiveLink}" 
         target="_blank" 
         rel="noopener noreferrer"
-        class="join-btn flex-1 md:flex-none inline-flex items-center justify-center min-h-[48px] py-3.5 px-6 sm:px-10 rounded-xl sm:rounded-2xl bg-emerald-500 text-slate-900 font-extrabold text-sm sm:text-base hover:bg-white hover:text-slate-900 transition-all shadow-xl shadow-emerald-500/20 active:scale-[0.98]"
+        class="join-btn flex-1 md:flex-none inline-flex items-center justify-center min-h-[48px] py-3.5 px-6 sm:px-10 rounded-xl sm:rounded-2xl ${joinBtnClass} font-extrabold text-sm sm:text-base hover:bg-white hover:text-slate-900 transition-all shadow-xl active:scale-[0.98]"
       >
-        JOIN NOW
+        ${joinBtnText}
       </a>
     </div>
   `;
@@ -215,13 +233,38 @@ async function init() {
     img.alt = post.title;
   }
 
+  const isTelegramPost = post.platform === 'telegram';
   const groupsList = document.getElementById('groups-list');
   if (groupsList) {
     groupsList.innerHTML = '';
     post.groups.forEach(group => {
-      groupsList.appendChild(createGroupCard(group));
+      groupsList.appendChild(createGroupCard(group, isTelegramPost));
     });
   }
+
+  // Highlight active platform in mobile bottom navigation bar
+  const bottomNavLinks = document.querySelectorAll('.bottom-nav-link');
+  const activeSection = isTelegramPost ? 'telegram' : 'whatsapp';
+  bottomNavLinks.forEach(item => {
+    const section = item.getAttribute('data-nav-section');
+    item.classList.remove(
+      'text-emerald-600',
+      'dark:text-emerald-400',
+      'text-sky-500',
+      'dark:text-sky-400',
+      'font-semibold',
+    );
+    if (section === activeSection) {
+      item.classList.remove('text-slate-500', 'dark:text-slate-400', 'font-medium');
+      if (isTelegramPost) {
+        item.classList.add('text-sky-500', 'dark:text-sky-400', 'font-semibold');
+      } else {
+        item.classList.add('text-emerald-600', 'dark:text-emerald-400', 'font-semibold');
+      }
+    } else {
+      item.classList.add('text-slate-500', 'dark:text-slate-400', 'font-medium');
+    }
+  });
 
   // Share button
   document.getElementById('share-btn')?.addEventListener('click', () => {

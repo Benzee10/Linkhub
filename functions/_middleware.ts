@@ -347,9 +347,14 @@ async function handlePreviewImageRequest(
   }
 
   try {
-    const postRes = await context.env.ASSETS.fetch(
+    let postRes = await context.env.ASSETS.fetch(
       new Request(new URL(`/posts/${slug}.json`, origin).href),
     );
+    if (!postRes.ok) {
+      postRes = await context.env.ASSETS.fetch(
+        new Request(new URL(`/telegram/${slug}.json`, origin).href),
+      );
+    }
     if (!postRes.ok) {
       return staticRes;
     }
@@ -450,7 +455,10 @@ export async function onRequest(context: PagesMiddlewareContext): Promise<Respon
     }
 
     const jsonPath = isBlogPost ? `/blogs/${id}.json` : `/posts/${id}.json`;
-    const dataRes = await env.ASSETS.fetch(new Request(new URL(jsonPath, url.origin).href));
+    let dataRes = await env.ASSETS.fetch(new Request(new URL(jsonPath, url.origin).href));
+    if (!dataRes.ok && isDirectoryPost) {
+      dataRes = await env.ASSETS.fetch(new Request(new URL(`/telegram/${id}.json`, url.origin).href));
+    }
     if (!dataRes.ok) {
       return response;
     }

@@ -211,8 +211,12 @@ async function startServer() {
 
     if (postId) {
       try {
-        const postDataPath = path.resolve(process.cwd(), "public", "posts", `${postId}.json`);
-        if (fs.existsSync(postDataPath)) {
+        const candidatePaths = [
+          path.resolve(process.cwd(), "public", "posts", `${postId}.json`),
+          path.resolve(process.cwd(), "public", "telegram", `${postId}.json`),
+        ];
+        const postDataPath = candidatePaths.find((p) => fs.existsSync(p));
+        if (postDataPath) {
           const post = JSON.parse(fs.readFileSync(postDataPath, "utf-8"));
           const previewImage = resolveDirectoryPostPreviewImage({
             id: post.id || postId,
@@ -334,8 +338,12 @@ async function startServer() {
       }
     }
 
-    const postDataPath = path.resolve(process.cwd(), "public", "posts", `${slug}.json`);
-    if (fs.existsSync(postDataPath)) {
+    const candidatePostPaths = [
+      path.resolve(process.cwd(), "public", "posts", `${slug}.json`),
+      path.resolve(process.cwd(), "public", "telegram", `${slug}.json`),
+    ];
+    const postDataPath = candidatePostPaths.find((p) => fs.existsSync(p));
+    if (postDataPath) {
       const post = JSON.parse(fs.readFileSync(postDataPath, "utf-8"));
       const remoteSource = getRemoteSocialPreviewSource(post);
       if (remoteSource) {

@@ -208,19 +208,37 @@ export async function buildDirectoryPostSocialPreviews(
   productionOrigin: string,
 ): Promise<void> {
   const postsDir = path.join(rootDir, 'public', 'posts');
+  const telegramDir = path.join(rootDir, 'public', 'telegram');
   const postTemplatePath = path.join(distDir, 'post.html');
   if (!fs.existsSync(postsDir) || !fs.existsSync(postTemplatePath)) return;
 
   const postTemplateHtml = fs.readFileSync(postTemplatePath, 'utf-8');
   const cacheDir = path.join(rootDir, '.cache', 'social-previews');
   const emitVercelStaticRewrites = process.env.VERCEL === '1';
-  const files = fs.readdirSync(postsDir).filter(f => f.endsWith('.json') && f !== 'index.json');
+  const postEntries: Array<{ folder: 'posts' | 'telegram'; file: string; srcJsonPath: string }> = [];
+
+  for (const file of fs.readdirSync(postsDir).filter(f => f.endsWith('.json') && f !== 'index.json')) {
+    postEntries.push({
+      folder: 'posts',
+      file,
+      srcJsonPath: path.join(postsDir, file),
+    });
+  }
+
+  if (fs.existsSync(telegramDir)) {
+    for (const file of fs.readdirSync(telegramDir).filter(f => f.endsWith('.json') && f !== 'index.json')) {
+      postEntries.push({
+        folder: 'telegram',
+        file,
+        srcJsonPath: path.join(telegramDir, file),
+      });
+    }
+  }
 
   // Deduplicate identical remote URLs in-memory so duplicate preview links only download once
   const inflightByUrl = new Map<string, Promise<{ bytes: Uint8Array; meta: ImageDimensions } | null>>();
 
-  await runWithConcurrency(files, BUILD_FETCH_CONCURRENCY, async file => {
-    const srcJsonPath = path.join(postsDir, file);
+  await runWithConcurrency(postEntries, BUILD_FETCH_CONCURRENCY, async ({ folder, file, srcJsonPath }) => {
     const data = JSON.parse(fs.readFileSync(srcJsonPath, 'utf-8')) as DirectoryPostDetail;
 
     let width = data.socialPreviewImageWidth || 1200;
@@ -247,7 +265,7 @@ export async function buildDirectoryPostSocialPreviews(
         width = fetched.meta.width;
         height = fetched.meta.height;
 
-        const distPostJsonPath = path.join(distDir, 'posts', file);
+        const distPostJsonPath = path.join(distDir, folder, file);
         if (fs.existsSync(distPostJsonPath)) {
           const updatedData: DirectoryPostDetail = {
             ...data,
